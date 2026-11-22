@@ -40,7 +40,7 @@ jobs:
       - run: |
           D=android/app/src/main/java/com/pofti/app
           mkdir -p $D android/app/src/main/res/xml android/app/src/main/res/values
-          cp PoftiPlugin.java PoftiService.java PoftiWake.java PoftiAssist.java PoftiVosk.java PoftiNotif.java PoftiWidget.java OverlayActivity.java MainActivity.java $D/
+          cp PoftiPlugin.java PoftiService.java PoftiWake.java PoftiAssist.java PoftiVosk.java PoftiNotif.java PoftiWidget.java PoftiTv.java OverlayActivity.java MainActivity.java $D/
           cp pofti_accessibility.xml pofti_voice.xml pofti_recog.xml android/app/src/main/res/xml/
           cp pofti_strings.xml android/app/src/main/res/values/
       - run: |
