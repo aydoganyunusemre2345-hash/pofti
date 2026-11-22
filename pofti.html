@@ -202,6 +202,14 @@ async function ayarDoldur() {
   <input type="password" id="yzAnahtar" placeholder="Anthropic API anahtarı (sk-ant-...)" value="${esc(kayit.oku("pofti_key", ""))}">
   <button onclick="yzKaydet()" style="width:100%;margin-top:6px">Kaydet ve dene</button>
   <p id="yzDurum" class="not">Anahtar sadece bu tablette durur. Anahtar varsa bilmediği şeyleri yapay zekaya sorar.</p>
+  <h3>📺 TV (Android TV)</h3>
+  <div class="grup"><button class="mini" onclick="tvAra()">TV'yi ara</button><button class="mini" onclick="tvEsle()">Eşleştir</button></div>
+  <input type="text" id="tvIp" style="width:100%;margin:4px 0" placeholder="TV'nin IP adresi (örn. 192.168.1.20)" value="${esc(kayit.oku("pofti_tv_ip", ""))}">
+  <div id="tvBulunan" class="grup"></div>
+  <input type="text" id="tvKod" style="width:100%;margin:4px 0" placeholder="TV ekranındaki 6 karakterlik kod">
+  <button onclick="tvKodGonder()" style="width:100%">Kodu gönder</button>
+  <div class="grup"><button class="mini" onclick="tvDene('volup')">Ses +</button><button class="mini" onclick="tvDene('voldown')">Ses −</button><button class="mini" onclick="tvDene('mute')">Sessiz</button><button class="mini" onclick="tvDene('power')">Güç</button><button class="mini" onclick="tvDene('home')">Ana ekran</button></div>
+  <p id="tvDurum" class="not">TV açık ve tablet ile aynı Wi-Fi'de olmalı. Eşleştirme tek seferliktir.</p>
   <h3>Yedek</h3>
   <div class="grup"><button class="mini" onclick="yedekAl()">💾 Verileri yedekle</button><button class="mini" onclick="yedekYukle()">📂 Yedekten geri yükle</button></div>
   <p id="yedekDurum" class="not">Hafıza, tema, ses ve şehir ayarların bir dosyaya kaydedilir. Yeni tablet ya da sıfır kurulumda geri yükleyebilirsin.</p>
@@ -336,6 +344,39 @@ async function yedekYukle() {
     o.textContent = n + " ayar geri yüklendi, yenileniyor..."; setTimeout(() => location.reload(), 1200);
   } catch { o.textContent = "Bu dosya bir Pofti yedeği değil."; }
 }
+const TVK = { power: 26, home: 3, back: 4, up: 19, down: 20, left: 21, right: 22, ok: 23, volup: 24, voldown: 25, mute: 164, chup: 166, chdown: 167, playpause: 85 };
+const TVAPP = { youtube: "vnd.youtube://", netflix: "https://www.netflix.com/browse", disney: "https://www.disneyplus.com", prime: "https://app.primevideo.com", spotify: "spotify://" };
+async function tvGonder(key, n = 1) {
+  const ip = kayit.oku("pofti_tv_ip", "");
+  if (!ip) return "Önce TV'yi eşleştirmen lazım. Ayarlar'da TV bölümüne bak.";
+  for (let i = 0; i < n; i++) { const r = await PN.tvTus({ ip, key }); if (r.hata) return "TV'ye ulaşamadım. " + r.hata; if (n > 1) await bekle(150); }
+  return null;
+}
+async function tvAra() {
+  const d = $("tvDurum"), l = $("tvBulunan");
+  if (!PN) { d.textContent = "Sadece telefon uygulamasında çalışır."; return; }
+  d.textContent = "Ağda TV aranıyor (4 saniye)..."; l.innerHTML = "";
+  let r = {}; try { r = await PN.tvBul(); } catch {}
+  const list = r.list || [];
+  if (!list.length) { d.textContent = "TV bulunamadı. TV açık ve aynı Wi-Fi'de mi? IP adresini elle de yazabilirsin (TV ayarları, ağ bilgisi)."; return; }
+  d.textContent = list.length + " cihaz bulundu, birine dokun:";
+  for (const x of list) { const b = document.createElement("button"); b.className = "mini"; b.textContent = x.ad + " (" + x.ip + ")"; b.onclick = () => { $("tvIp").value = x.ip; kayit.yaz("pofti_tv_ip", x.ip); d.textContent = "Seçildi: " + x.ip + ". Şimdi Eşleştir'e bas."; }; l.appendChild(b); }
+}
+async function tvEsle() {
+  const ip = $("tvIp").value.trim(), d = $("tvDurum");
+  if (!PN) { d.textContent = "Sadece telefon uygulamasında çalışır."; return; }
+  if (!ip) { d.textContent = "Önce TV'yi ara ya da IP adresini yaz."; return; }
+  kayit.yaz("pofti_tv_ip", ip); d.textContent = "Eşleştirme başlıyor, TV ekranına bak...";
+  let r = {}; try { r = await PN.tvEsle({ ip }); } catch (e) { r = { hata: "uygulama hatası" }; }
+  d.textContent = r.hata ? "Eşleştirme olmadı: " + r.hata : "TV ekranında 6 karakterlik kod çıktı. Aşağıya yazıp Kodu gönder'e bas.";
+}
+async function tvKodGonder() {
+  const d = $("tvDurum"); if (!PN) return;
+  d.textContent = "Kod gönderiliyor...";
+  let r = {}; try { r = await PN.tvKod({ code: $("tvKod").value }); } catch (e) { r = { hata: "uygulama hatası" }; }
+  d.textContent = r.hata ? "Olmadı: " + r.hata : "Eşleşti ✅ Artık tv sesini aç, tv kapat gibi komutlar çalışır.";
+}
+async function tvDene(k) { const e = await tvGonder(TVK[k]); $("tvDurum").textContent = e || "Komut gönderildi ✅"; }
 async function widgetEkle() {
   const o = $("widgetDurum");
   if (!PN) { o.textContent = "Sadece telefon uygulamasında çalışır."; return; }
@@ -421,6 +462,34 @@ async function cihazKomut(m) {
   if (x && !/^(bunu|şunu)$/.test(x[1])) { const h = hafizaOku(); h.notlar.push(x[1]); h.notlar = h.notlar.slice(-30); hafizaYaz(h); return "Tamam, hatırlayacağım: " + x[1] + "."; }
   x = m.match(/(mavi|mor|pembe|kırmızı|turuncu|yeşil|turkuaz)/);
   if (x && /renk|tema|yüz/.test(m)) { const t = TEMALAR.find(a => a[0].toLocaleLowerCase("tr-TR") === x[1]); if (t) { temaUygula(t[1]); return t[0] + " renge geçtim!"; } }
+  if (/\b(tv|tivi|tevi|televizyon\w*)\b|te ve\b/.test(m)) {
+    if (!PN) return web;
+    const s = sayilar(m), sayi = s.length ? Math.min(s[0], 20) : 3;
+    let key = null, n = 1, msg = "Tamam.";
+    if (/sessiz|sesini kapat/.test(m)) { key = TVK.mute; msg = "TV'yi sessize aldım."; }
+    else if (/ses\w*\s+(aç|artır|yükselt|çıkar)/.test(m)) { key = TVK.volup; n = sayi; msg = "TV'nin sesini açtım."; }
+    else if (/ses\w*\s+(kıs|azalt|düşür)/.test(m)) { key = TVK.voldown; n = sayi; msg = "TV'nin sesini kıstım."; }
+    else if (/(sonraki|ileri|yukarı)\s+kanal|kanal\w*\s+(artır|ileri)/.test(m)) { key = TVK.chup; msg = "Sonraki kanal."; }
+    else if (/(önceki|geri|aşağı)\s+kanal|kanal\w*\s+(azalt|geri)/.test(m)) { key = TVK.chdown; msg = "Önceki kanal."; }
+    else if (/ana ekran/.test(m)) { key = TVK.home; msg = "TV ana ekranda."; }
+    else if (/\bgeri\b/.test(m)) { key = TVK.back; msg = "Geri."; }
+    else if (/yukarı/.test(m)) key = TVK.up; else if (/aşağı/.test(m)) key = TVK.down;
+    else if (/sola|\bsol\b/.test(m)) key = TVK.left; else if (/sağa|\bsağ\b/.test(m)) key = TVK.right;
+    else if (/tamam|seç\b/.test(m)) key = TVK.ok;
+    else if (/oynat|durdur|duraklat|devam/.test(m)) { key = TVK.playpause; msg = "Tamam."; }
+    else {
+      const ap = [["youtube", /youtube|yutup|you tube/], ["netflix", /netflix|netfliks/], ["disney", /disney|dizni/], ["prime", /prime|prayim/], ["spotify", /spotify|spotifay/]].find(a => a[1].test(m));
+      if (ap) {
+        const ip = kayit.oku("pofti_tv_ip", ""); if (!ip) return "Önce TV'yi eşleştirmen lazım. Ayarlar'da TV bölümüne bak.";
+        const r = await PN.tvLink({ ip, url: TVAPP[ap[0]] });
+        return r.hata ? "TV'ye ulaşamadım. " + r.hata : ap[0] + " uygulamasını TV'de açtım.";
+      }
+      if (/aç|kapat|uyandır|söndür|güç/.test(m)) { key = TVK.power; msg = "TV'ye açma kapama komutunu gönderdim."; }
+    }
+    if (key === null) return "TV için ne yapayım? Örneğin tv sesini aç, tv kapat, tv'de youtube aç.";
+    const e = await tvGonder(key, n);
+    return e || msg;
+  }
   if (PN && /(saat|dakika|dk|saniye)\s+sonra|sayaç|zamanlayıcı/.test(m)) {
     const s = sayilar(m); if (!s.length && !/yarım/.test(m)) return "Kaç dakika olsun? Örneğin beş dakika sonra çamaşırı hatırlat de.";
     const u = (m.match(/(saat|dakika|dk|saniye)/) || [])[1] || "dakika"; let n = s.length ? s[0] : 0.5; if (/buçuk/.test(m)) n += 0.5;

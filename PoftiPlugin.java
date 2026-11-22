@@ -306,6 +306,30 @@ public class PoftiPlugin extends Plugin {
     c.resolve(o);
   }
 
+  @PluginMethod public void tvBul(PluginCall c) {
+    new Thread(() -> {
+      com.getcapacitor.JSArray a = new com.getcapacitor.JSArray();
+      for (String[] x : PoftiTv.bul(getContext(), 4000)) { JSObject o = new JSObject(); o.put("ad", x[0]); o.put("ip", x[1]); a.put(o); }
+      JSObject r = new JSObject(); r.put("list", a); c.resolve(r);
+    }).start();
+  }
+
+  @PluginMethod public void tvEsle(PluginCall c) {
+    new Thread(() -> { JSObject r = new JSObject(); r.put("hata", PoftiTv.eslestir(c.getString("ip", ""))); c.resolve(r); }).start();
+  }
+
+  @PluginMethod public void tvKod(PluginCall c) {
+    new Thread(() -> { JSObject r = new JSObject(); r.put("hata", PoftiTv.kod(c.getString("code", ""))); c.resolve(r); }).start();
+  }
+
+  @PluginMethod public void tvTus(PluginCall c) {
+    new Thread(() -> { JSObject r = new JSObject(); r.put("hata", PoftiTv.tus(c.getString("ip", ""), c.getInt("key", 0))); c.resolve(r); }).start();
+  }
+
+  @PluginMethod public void tvLink(PluginCall c) {
+    new Thread(() -> { JSObject r = new JSObject(); r.put("hata", PoftiTv.link(c.getString("ip", ""), c.getString("url", ""))); c.resolve(r); }).start();
+  }
+
   @PluginMethod public void closeOverlay(PluginCall c) { getActivity().runOnUiThread(() -> getActivity().finish()); c.resolve(); }
 
   @PluginMethod public void accessOn(PluginCall c) {
