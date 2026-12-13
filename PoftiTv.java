@@ -37,7 +37,7 @@ import javax.security.auth.x500.X500Principal;
 
 /** Android TV Remote v2 protokolü (Google TV uygulamasının kullandığı): eşleştirme 6467, kumanda 6466. */
 public class PoftiTv {
-  private static final String ALIAS = "pofti_tv";
+  private static final String ALIAS = "pofti_tv_v2";
   private static final ExecutorService EX = Executors.newCachedThreadPool();
   private static SSLSocket pairSock, remSock;
   private static OutputStream pout, rout;
@@ -90,34 +90,45 @@ public class PoftiTv {
   private static KeyStore ks() throws Exception { KeyStore k = KeyStore.getInstance("AndroidKeyStore"); k.load(null); return k; }
 
   private static void ensureKey() throws Exception {
-    if (ks().containsAlias(ALIAS)) return;
+    KeyStore store = ks();
+    if (store.containsAlias(ALIAS) && store.getCertificate(ALIAS) != null) return;
     KeyPairGenerator g = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, "AndroidKeyStore");
-    g.initialize(new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
+    KeyGenParameterSpec spec = new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
       .setKeySize(2048)
-      .setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA1, KeyProperties.DIGEST_SHA384, KeyProperties.DIGEST_SHA512, KeyProperties.DIGEST_NONE)
+      .setDigests(KeyProperties.DIGEST_SHA256)
       .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
-      .setCertificateSubject(new X500Principal("CN=Pofti"))
+      .setCertificateSubject(new X500Principal("CN=Pofti Android TV Remote"))
+      .setCertificateSerialNumber(BigInteger.ONE)
       .setCertificateNotBefore(new Date(System.currentTimeMillis() - 86400000L))
-      .setCertificateNotAfter(new Date(System.currentTimeMillis() + 3650L * 86400000L))
-      .build());
+      .setCertificateNotAfter(new Date(System.currentTimeMillis() + 10L * 365L * 86400000L))
+      .build();
+    g.initialize(spec);
     g.generateKeyPair();
   }
 
   private static SSLSocket connect(String host, int port) throws Exception {
+    if (host == null || host.trim().isEmpty()) throw new IOException("TV IP adresi boş.");
     ensureKey();
     KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
     kmf.init(ks(), null);
-    TrustManager[] tm = { new X509TrustManager() {
-      public void checkClientTrusted(X509Certificate[] c, String a) {}
-      public void checkServerTrusted(X509Certificate[] c, String a) {}
-      public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
-    } };
-    SSLContext c = SSLContext.getInstance("TLSv1.2");
-    c.init(kmf.getKeyManagers(), tm, null);
-    SSLSocket s = (SSLSocket) c.getSocketFactory().createSocket();
-    s.connect(new InetSocketAddress(host, port), 6000);
-    s.startHandshake();
-    return s;
+
+    // Android TV Remote eşleştirmesinde TV sertifikası PIN doğrulamasıyla
+    // protokol seviyesinde kontrol edilir; TV yerel ağdaki hedef cihazdır.
+    TrustManager[] tm = new TrustManager[] { new X509TrustManager() {
+      @Override public void checkClientTrusted(X509Certificate[] chain, String authType) {}
+      @Override public void checkServerTrusted(X509Certificate[] chain, String authType) {}
+      @Override public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+    }};
+
+    SSLContext context = SSLContext.getInstance("TLSv1.2");
+    context.init(kmf.getKeyManagers(), tm, null);
+    SSLSocket socket = (SSLSocket) context.getSocketFactory().createSocket();
+    socket.setEnabledProtocols(new String[] { "TLSv1.2" });
+    socket.setSoTimeout(15000);
+    socket.connect(new InetSocketAddress(host.trim(), port), 8000);
+    socket.setUseClientMode(true);
+    socket.startHandshake();
+    return socket;
   }
 
   // ---------- eşleştirme ----------
